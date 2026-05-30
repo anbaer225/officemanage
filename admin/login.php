@@ -3,10 +3,21 @@ require('common.php');
 
 
 if($_GET['a'] == 'login'){
+    // Validate CSRF token on login POST
+    if (!validate_csrf_token()) {
+        header('Content-Type:application/json; charset=utf-8');
+        $arrys = array('code'=>0,'tips'=>'无效的请求令牌，请刷新页面重试');
+        exit(json_encode($arrys));
+    }
+
     $username = !empty($_POST['ausername']) ? $_POST['ausername'] : '';
     $password = !empty($_POST['apassword']) ? $_POST['apassword'] : '';
     header('Content-Type:application/json; charset=utf-8');
-    if($username == $admin['ausername'] && md5($password) == $admin['apassword']){
+
+    // Use strict comparison (===) to prevent type juggling attacks
+    if($username === $admin['ausername'] && md5($password) === $admin['apassword']){
+        // Regenerate session ID to prevent session fixation
+        session_regenerate_id(true);
         $_SESSION['token'] = md5($admin['ausername'] . $admin['apassword']);
         $arrys = array('code'=>1,'tips'=>'登录成功');
         exit(json_encode($arrys));
@@ -38,6 +49,7 @@ if($_GET['a'] == 'login'){
 					<p></p>
 				</div>
 				<div class="layadmin-user-login-box layadmin-user-login-body layui-form">
+					<input type="hidden" name="csrf_token" id="csrf_token" value="<?php echo htmlspecialchars(generate_csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
 					<div class="layui-form-item">
 						<label class="layadmin-user-login-icon layui-icon layui-icon-username" for="LAY-user-login-username"></label>
 						<input type="text" name="username" id="username" lay-verify="required" placeholder="用户名" class="layui-input">
@@ -53,7 +65,7 @@ if($_GET['a'] == 'login'){
 			</div>
 
 			<div class="layui-trans layadmin-user-login-footer">
-				<p>© 2020
+				<p>&copy; 2020
 					<a href="http://www.office.com/" target="_blank">Microsoft.com</a>
 				</p>
 			</div>
@@ -69,7 +81,8 @@ if($_GET['a'] == 'login'){
 							url: "?a=login",
 							data: {
 								"ausername": $("#username").val(),
-								"apassword": $("#password").val()
+								"apassword": $("#password").val(),
+								"csrf_token": $("#csrf_token").val()
 							},
 							success: function(e) {
 								if(e.code == 1) {
